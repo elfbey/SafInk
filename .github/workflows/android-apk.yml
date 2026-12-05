@@ -72,6 +72,17 @@ jobs:
       - name: Generate the Tauri Android project
         run: npm run tauri android init -- --ci
 
+      - name: Add Maven Central to generated Gradle build logic
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_SRC="src-tauri/gen/android/buildSrc/build.gradle.kts"
+          test -f "$BUILD_SRC"
+          if ! grep -q "mavenCentral()" "$BUILD_SRC"; then
+            sed -i '/repositories[[:space:]]*{/a\    mavenCentral()' "$BUILD_SRC"
+          fi
+          grep -q "mavenCentral()" "$BUILD_SRC"
+
       - name: Build Android APK
         run: npm run tauri android build -- --apk --target aarch64
 
