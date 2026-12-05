@@ -38,14 +38,14 @@ def load(msg):
     if path.endswith(".safetensors"):
         from safetensors.torch import load_file
 
-        model = _spandrel(load_file(path)).model.to(dev).eval()
+        model = _spandrel(load_file(path)).model.to(dev).eval().float()  # MangaTranslator gibi float32
         return
     try:
-        model = torch.jit.load(path, map_location=dev).eval()
+        model = torch.jit.load(path, map_location=dev).eval().float()
     except Exception:  # noqa: BLE001
         obj = torch.load(path, map_location="cpu", weights_only=True)
         sd = obj.get("state_dict", obj) if isinstance(obj, dict) else obj
-        model = _spandrel(sd).model.to(dev).eval()
+        model = _spandrel(sd).model.to(dev).eval().float()
 
 
 def run(msg):

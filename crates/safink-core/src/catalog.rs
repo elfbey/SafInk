@@ -400,7 +400,7 @@ pub fn fit_hint(m: &ModelSpec, hw: &Hardware) -> &'static str {
     }
     // 8 GB altı NVIDIA: SDNQ Klein 4B düşük VRAM modunda (ardışık CPU boşaltma) 4 GB'da bile çalışır; diğerleri yetmez
     if hw.nvidia() && hw.vram_gb < 8.0 {
-        return if m.id == "sdnq-flux2-klein-4b" && hw.vram_gb >= 3.5 { "lowvram" } else { "more" };
+        return if m.id.starts_with("sdnq-flux2-klein-4b") && hw.vram_gb >= 3.5 { "lowvram" } else { "more" };
     }
     if hw.vram_gb >= m.min_vram_gb * 1.15 && (hw.ram_gb <= 0.0 || hw.ram_gb >= m.min_ram_gb) {
         "fits"
@@ -420,7 +420,7 @@ mod tests {
         let c: Catalog = serde_json::from_str(EMBEDDED).unwrap();
         assert!(c.models.iter().all(|m| !m.id.to_lowercase().contains("qwen")), "Qwen-Image girdisi kalmamalı");
         assert!(c.get("sdcpp-qwen-image-2-1-turbo").is_none() && c.get("sdnq-qwen-image-2-1-turbo").is_none());
-        for id in ["sdcpp-flux2-klein-4b", "sdnq-flux2-klein-4b"] {
+        for id in ["sdcpp-flux2-klein-4b", "sdnq-flux2-klein-4b", "sdnq-flux2-klein-4b-8bit"] {
             let p = &c.get(id).unwrap().params;
             assert!(p.get("input_mode").is_none() && p.get("mt_crop").is_none(), "{id}");
             assert_eq!(p["multiple"], 16, "{id}");

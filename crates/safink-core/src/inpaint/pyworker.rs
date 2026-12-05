@@ -9,12 +9,39 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Ortam sürümü: paket listesi değişince artırılır; eski ortam artımlı olarak yeniden kurulur (uv önbellekli, hızlı).
-const ENV_VERSION: &str = "v2";
+/// v3: Windows + NVIDIA'da triton-windows eklendi (mevcut ortamlara da kurulsun diye artırıldı).
+const ENV_VERSION: &str = "v3";
+/// torch 2.10/2.11 (cu128) ile uyumlu Triton ailesi (triton-windows README tablosu; 2.11 ile denendi). Paket kendi ptxas + TinyCC'sini getirir.
+const TRITON_WINDOWS: &str = "triton-windows>=3.6,<3.7";
 
 fn marker(paths: &AppPaths) -> PathBuf { paths.python_env().join(".safink_ready") }
 pub fn python_exe(paths: &AppPaths) -> PathBuf { if cfg!(windows) { paths.python_env().join("Scripts").join("python.exe") } else { paths.python_env().join("bin").join("python") } }
+/// v2 ortamlar da hazır sayılır (yalnızca isteğe bağlı Triton eksik); `upgrade_env` onları yerinde v3'e taşır.
+const COMPATIBLE_ENV_VERSIONS: &[&str] = &["v2", ENV_VERSION];
+
 pub fn env_ready(paths: &AppPaths) -> bool {
-    python_exe(paths).exists() && std::fs::read_to_string(marker(paths)).map(|t| t.trim() == ENV_VERSION).unwrap_or(false)
+    python_exe(paths).exists() && std::fs::read_to_string(marker(paths)).map(|t| COMPATIBLE_ENV_VERSIONS.contains(&t.trim())).unwrap_or(false)
+}
+
+/// Eski (v2) ortamı yerinde günceller: Windows + NVIDIA'da triton-windows kurar (en iyi çaba; başarısızsa worker INT8'siz çalışır).
+/// Tam yeniden kurulum yapmaz; uv bulunamazsa ya da kurulum başarısızsa bir dahaki açılışta yeniden dener.
+pub fn upgrade_env(paths: &AppPaths, log: &(dyn Fn(&str) + Send + Sync), cancel: &AtomicBool) {
+    let current = std::fs::read_to_string(marker(paths)).map(|t| t.trim().to_string()).unwrap_or_default();
+    if !python_exe(paths).exists() || current == ENV_VERSION || !COMPATIBLE_ENV_VERSIONS.contains(&current.as_str()) {
+        return;
+    }
+    if cfg!(windows) && crate::catalog::hardware().nvidia() {
+        let Some(uv) = find_uv(paths) else { return };
+        log("triton-windows kuruluyor (INT8 hızlandırması, bir kerelik)…");
+        let mut c = Command::new(&uv);
+        c.env("UV_PYTHON_INSTALL_DIR", paths.tools().join("uvpython")).env("UV_CACHE_DIR", paths.tools().join("uvcache")).env("UV_PYTHON_PREFERENCE", "only-managed");
+        c.args(["pip", "install", "--python"]).arg(python_exe(paths)).arg(TRITON_WINDOWS);
+        if let Err(e) = run_logged(&mut c, log, cancel) {
+            log(&format!("triton-windows kurulamadı (isteğe bağlı, atlandı): {e}"));
+            return;
+        }
+    }
+    let _ = std::fs::write(marker(paths), ENV_VERSION);
 }
 
 pub fn no_window(cmd: &mut Command) -> &mut Command {
@@ -122,6 +149,17 @@ pub fn setup_env(paths: &AppPaths, uv: &Path, cuda_index: &str, log: &(dyn Fn(&s
         log,
         cancel,
     )?;
+    // INT8 matmul (sdnq_worker.py): yalnızca Windows + NVIDIA'da Triton gerekir (Linux'ta torch kendi triton'unu getirir).
+    // Ampere öncesi GPU'da kullanılmaz (worker kapatır); kurulum başarısız olursa önemli değil (worker INT8'siz çalışır).
+    if cfg!(windows) && crate::catalog::hardware().nvidia() {
+        log("[+] triton-windows (INT8 matmul hızlandırması, isteğe bağlı)…");
+        if let Err(e) = run_logged(uv_cmd().args(["pip", "install", "--python"]).arg(&py).arg(TRITON_WINDOWS), log, cancel) {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(e);
+            }
+            log(&format!("triton-windows kurulamadı (isteğe bağlı, atlandı): {e}"));
+        }
+    }
     let mut c = Command::new(&py);
     c.args(["-I", "-c", "import torch, diffusers, sdnq; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"]);
     run_logged(&mut c, log, cancel)?;

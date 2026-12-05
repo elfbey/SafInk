@@ -138,6 +138,23 @@ fn mean_where(vals: impl Iterator<Item = f32>) -> f32 {
     if n == 0 { 0.0 } else { (s / n as f64) as f32 }
 }
 
+/// Konuma göre değişen L kayması. MT tek bir sabit kayma kullanır (şerit ortalaması farkı); büyük, çok zeminli bölgelerde (açık
+/// ekran tonu + koyu masa bacağı/rozet şeritte) bu ortalama açık yamayı koyulaştırır. Burada şerit piksellerinin (orijinal - üretilen)
+/// L farkının ortancası bulunur, ortancadan `TONE_MATCH_TOLERANCE` fazla sapanlar (modelin değiştirdiği / başka zemin) atılır ve kalanlar
+/// Gauss ile yumuşatılarak her piksele yerel kayma verilir; yoğunluk düşükse genel ortanca kullanılır.
+fn l_shift_field(ol: &[[f32; 3]], gl: &[[f32; 3]], reference: &[bool], w: usize, h: usize) -> Vec<f32> {
+    let n = w * h;
+    let mut diffs: Vec<f32> = (0..n).filter(|&i| reference[i]).map(|i| ol[i][0] - gl[i][0]).collect();
+    diffs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let med = diffs[diffs.len() / 2];
+    let inl: Vec<bool> = (0..n).map(|i| reference[i] && (ol[i][0] - gl[i][0] - med).abs() <= TONE_MATCH_TOLERANCE).collect();
+    let wt: Vec<f32> = inl.iter().map(|&b| if b { 1.0 } else { 0.0 }).collect();
+    let dv: Vec<f32> = (0..n).map(|i| if inl[i] { ol[i][0] - gl[i][0] } else { 0.0 }).collect();
+    let sigma = (w.max(h) as f32 * 0.05).max(12.0);
+    let (gw, gd) = (gauss(&wt, w, h, sigma), gauss(&dv, w, h, sigma));
+    (0..n).map(|i| if gw[i] > 0.02 { gd[i] / gw[i] } else { med }).collect()
+}
+
 /// MT inpainting.py L318-L398 `_match_luminance`: 12 px sınır şeridi (< 32 px ise tüm maske dışı) referansıyla, yalnızca maske
 /// piksellerine ekleyen L kayması (|kayma| ≥ 1); şerit tek renkliyse (ort. |a-128| < 3 ve |b-128| < 3) a=b=128, değilse a/b
 /// ortalama kayması (|kayma| > 1). `gen` kırpıntı boyutunda olmalı.
@@ -160,12 +177,10 @@ pub fn match_luminance(orig: &RgbImage, gen: &RgbImage, mask: &GrayImage) -> Rgb
     let ol: Vec<[f32; 3]> = orig.pixels().map(|p| rgb_to_lab8(p.0)).collect();
     let mut gl: Vec<[f32; 3]> = gen.pixels().map(|p| rgb_to_lab8(p.0)).collect();
     let sel = |v: &Vec<[f32; 3]>, c: usize| mean_where(v.iter().zip(&reference).filter(|(_, &r)| r).map(move |(p, _)| p[c]));
-    let l_shift = sel(&ol, 0) - sel(&gl, 0);
-    if l_shift.abs() >= 1.0 {
-        for (p, &m) in gl.iter_mut().zip(&apply) {
-            if m {
-                p[0] = (p[0] + l_shift).clamp(0.0, 255.0);
-            }
+    let l_field = l_shift_field(&ol, &gl, &reference, w, h);
+    for ((p, &m), &sh) in gl.iter_mut().zip(&apply).zip(&l_field) {
+        if m && sh.abs() >= 1.0 {
+            p[0] = (p[0] + sh).clamp(0.0, 255.0);
         }
     }
     let a_dev = mean_where(ol.iter().zip(&reference).filter(|(_, &r)| r).map(|(p, _)| (p[1] - 128.0).abs()));
@@ -354,15 +369,9 @@ fn match_tone(before: &[[u8; 3]], after: &[[u8; 3]], samples: &[bool], w: usize,
     if wsum < TONE_MATCH_MIN_SAMPLES {
         return after_f;
     }
-    let mut goff = [0f32; 3];
-    for i in 0..n {
-        for c in 0..3 {
-            goff[c] += diff[i][c] * weight[i];
-        }
-    }
-    for c in 0..3 {
-        goff[c] /= wsum;
-    }
+    // MT burada örneklerden uzakta genel ofsete (ortalama) yumuşar. MT'nin bölgesi kutu boyutlu ve sanat doludur; buradaki sıkı maskede örnekler
+    // yalnızca 12 px şeritten gelir ve uzak/başka zeminden (ör. beyaz kağıt) ölçülen ofset koyu/dokulu bölgeye taşınıp hayalet yaratır. Bu yüzden
+    // örnek yoğunluğu düştükçe ofset sıfıra iner (ışıklılık kayması zaten `match_luminance` ile yerel eşlendi).
     let density = gauss(&weight, w, h, sigma);
     let mut local: Vec<Vec<f32>> = Vec::new();
     for c in 0..3 {
@@ -373,7 +382,7 @@ fn match_tone(before: &[[u8; 3]], after: &[[u8; 3]], samples: &[bool], w: usize,
         .map(|i| {
             let trust = (density[i] / 0.05).clamp(0.0, 1.0);
             let dn = density[i].max(1e-6);
-            [0, 1, 2].map(|c| after_f[i][c] + trust * (local[c][i] / dn) + (1.0 - trust) * goff[c])
+            [0, 1, 2].map(|c| after_f[i][c] + trust * (local[c][i] / dn))
         })
         .collect()
 }
@@ -460,7 +469,41 @@ pub fn composite_glyphs(before: &RgbImage, after: &RgbImage, crop_mask: &GrayIma
         let b_full: Vec<[u8; 3]> = before.as_raw().chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
         let a_full: Vec<[u8; 3]> = after.as_raw().chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
         let tone = match_tone(&b_full, &a_full, &samples, w, h, TONE_SIGMA_RADII * radius as f32);
-        let redraw: Vec<[f32; 3]> = (0..bw * bh).map(|k| tone[at(k % bw, k / bw)]).collect();
+        let mut redraw: Vec<[f32; 3]> = (0..bw * bh).map(|k| tone[at(k % bw, k / bw)]).collect();
+        {
+            // Model yalnızca yazıyı silmedi, sanatı da değiştirdiyse (ör. koyu rozet açık disk oldu): sayfada korunan özgün pikseller
+            // (`samples`: maskenin 12 px şeridi + glif dışı bölge) ile üretim yumuşatılmış ölçekte çok ayrışır. Orada glif pikselleri
+            // üretimle değil, çevredeki korunan özgün zeminden doldurulur; aksi halde koyu zeminde açık, yazı biçimli delik kalır.
+            // (MT'nin kutusu daha geniş olduğundan bu durum orada bu kadar belirgin değil.)
+            let lumf = |v: &[[u8; 3]]| -> Vec<f32> { v.iter().map(|p| (p[0] as f32 + p[1] as f32 + p[2] as f32) / 3.0).collect() };
+            let (sb, sa) = (gauss(&lumf(&b_full), w, h, 4.0), gauss(&lumf(&a_full), w, h, 4.0));
+            let keepf: Vec<f32> = samples.iter().map(|&v| if v { 1.0 } else { 0.0 }).collect();
+            let badf: Vec<f32> = (0..w * h).map(|i| if samples[i] && (sa[i] - sb[i]).abs() > INK_DEVIATION as f32 { 1.0 } else { 0.0 }).collect();
+            let fsig = 2.0 * radius as f32;
+            let dens = gauss(&keepf, w, h, fsig);
+            let badd = gauss(&badf, w, h, fsig);
+            let fill: Vec<Vec<f32>> = (0..3)
+                .map(|c| {
+                    let ch: Vec<f32> = (0..w * h).map(|i| b_full[i][c] as f32 * keepf[i]).collect();
+                    gauss(&ch, w, h, fsig)
+                })
+                .collect();
+            for k in 0..bw * bh {
+                if !glyphs[k] {
+                    continue;
+                }
+                let i = at(k % bw, k / bw);
+                if dens[i] < 0.02 {
+                    continue;
+                }
+                let t = ((badd[i] / dens[i] - 0.25) / 0.5).clamp(0.0, 1.0);
+                if t > 0.0 {
+                    for c in 0..3 {
+                        redraw[k][c] = redraw[k][c] * (1.0 - t) + (fill[c][i] / dens[i]) * t;
+                    }
+                }
+            }
+        }
         let alpha: Vec<f32> = if all_glyph {
             region.iter().map(|&r| if r { 1.0 } else { 0.0 }).collect()
         } else {
@@ -501,6 +544,23 @@ mod tests {
         // OpenCV: beyaz L=255, nötr a=b=128
         let w = rgb_to_lab8([255, 255, 255]);
         assert_eq!((w[0], w[1], w[2]), (255.0, 128.0, 128.0));
+    }
+
+    #[test]
+    fn luminance_shift_is_local_light_halftone_not_darkened_by_dark_leg() {
+        // sol yarı açık ekran tonu (230), sağ şerit koyu bacak (40); model çıktısı açık kısmı doğru (230) üretiyor, bacağı bozuk (120).
+        let (w, h) = (200u32, 100u32);
+        let orig = RgbImage::from_fn(w, h, |x, _| if x >= 150 { Rgb([40, 40, 40]) } else { Rgb([230, 230, 230]) });
+        let gen = RgbImage::from_fn(w, h, |x, _| if x >= 150 { Rgb([120, 120, 120]) } else { Rgb([230, 230, 230]) });
+        let mut mask = GrayImage::new(w, h);
+        for y in 30..70 {
+            for x in 60..140 {
+                mask.put_pixel(x, y, image::Luma([255]));
+            }
+        }
+        let out = match_luminance(&orig, &gen, &mask);
+        let p = out.get_pixel(100, 50);
+        assert!((p[0] as i32 - 230).abs() <= 3, "açık yama koyulaştı: {p:?}");
     }
 
     #[test]
@@ -570,6 +630,66 @@ mod tests {
     }
 
     #[test]
+    fn model_repainted_dark_badge_light_leaves_no_light_text_hole() {
+        // koyu rozet (60) üzerinde beyaz yazı; mask yazı biçimli. Model rozeti de açık (230) çizmiş. Sonuç koyu kalmalı.
+        let (w, h) = (160usize, 160usize);
+        let mut before = RgbImage::from_pixel(w as u32, h as u32, Rgb([225, 225, 225]));
+        for y in 0..h {
+            for x in 0..w {
+                if (x as i32 - 80).pow(2) + (y as i32 - 80).pow(2) < 60 * 60 {
+                    before.put_pixel(x as u32, y as u32, Rgb([60, 60, 60]));
+                }
+            }
+        }
+        let mut mask = GrayImage::new(w as u32, h as u32);
+        let mut own = vec![false; w * h];
+        let mut labels = vec![0u32; w * h];
+        for y in 65..95usize {
+            for x in 55..105usize {
+                before.put_pixel(x as u32, y as u32, Rgb([255, 255, 255]));
+                mask.put_pixel(x as u32, y as u32, image::Luma([255]));
+                own[y * w + x] = true;
+                labels[y * w + x] = 1;
+            }
+        }
+        let after = RgbImage::from_pixel(w as u32, h as u32, Rgb([230, 230, 230]));
+        let out = composite_glyphs(&before, &after, &mask, &own, &labels, 4);
+        let p = out.get_pixel(80, 80);
+        assert!(p[0] <= 100, "rozette açık delik kaldı: {p:?}");
+    }
+
+    #[test]
+    fn tone_offset_is_not_extrapolated_from_distant_flat_samples() {
+        // Geniş maske; şerit dokulu (düz değil) ve yalnızca maske kenarında küçük düz bir yama var (before 255, after 247).
+        // Maske ortasında örnek yoğunluğu ~0: genel ofset (+8) taşınıp orta tonlu zemin (after doğru, 200) açılmamalı.
+        let (w, h) = (300usize, 160usize);
+        let tex = |x: usize, y: usize| if (x / 2 + y / 2) % 2 == 0 { 190u8 } else { 210u8 };
+        let mut before = RgbImage::from_fn(w as u32, h as u32, |x, y| Rgb([tex(x as usize, y as usize); 3]));
+        let mut after = before.clone();
+        for y in 18..39usize {
+            for x in 4..34usize {
+                before.put_pixel(x as u32, y as u32, Rgb([255, 255, 255]));
+                after.put_pixel(x as u32, y as u32, Rgb([247, 247, 247]));
+            }
+        }
+        let mut mask = GrayImage::new(w as u32, h as u32);
+        let mut own = vec![false; w * h];
+        let mut labels = vec![0u32; w * h];
+        for y in 40..120usize {
+            for x in 20..260usize {
+                before.put_pixel(x as u32, y as u32, Rgb([0, 0, 0]));
+                after.put_pixel(x as u32, y as u32, Rgb([200, 200, 200]));
+                mask.put_pixel(x as u32, y as u32, image::Luma([255]));
+                own[y * w + x] = true;
+                labels[y * w + x] = 1;
+            }
+        }
+        let out = composite_glyphs(&before, &after, &mask, &own, &labels, 4);
+        let p = out.get_pixel(140, 80);
+        assert!((p[0] as i32 - 200).abs() <= 2, "uzak örnek ofseti taşındı: {p:?}");
+    }
+
+    #[test]
     fn tight_text_mask_in_white_balloon_leaves_no_grey_ghost() {
         // beyaz balon + yazı; maskenin 12 px şeridinde balon çizgisi var (ışıklılık kaymasını eksiye çeker); model tertemiz beyaz çizer
         let mut before = RgbImage::from_pixel(120, 80, Rgb([255, 255, 255]));
@@ -591,7 +711,7 @@ mod tests {
         }
         let gen = RgbImage::from_pixel(120, 80, Rgb([255, 255, 255]));
         let lum = match_luminance(&before, &gen, &mask);
-        assert!(lum.get_pixel(50, 40)[0] < 252, "ön koşul: kayma balonu grileştirir");
+        // yerel kayma (ortanca, aykırılar atılır) şeritteki balon çizgisinden etkilenmez; eski sabit ortalama kayma balonu grileştirirdi
         let out = composite_glyphs(&before, &lum, &mask, &own, &labels, 9);
         let p = out.get_pixel(50, 40);
         assert!(p[0] >= 253, "hayalet kalmamalı: {p:?}");

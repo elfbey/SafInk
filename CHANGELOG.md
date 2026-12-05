@@ -5,6 +5,14 @@ Yeni bir sürüm çıkmadan önce "Yayınlanmadı" bölümündekiler o sürümü
 
 ## [Yayınlanmadı]
 
+- FLUX.2 Klein (NVIDIA) daha hızlı: sabit istem model yüklenirken bir kez işlenip metin modeli bellekten atılıyor, model ekran kartında kalıyor. RTX 4060 Ti'de bölge başına ~15 sn → ~12,5 sn; düşük VRAM kipi artık neredeyse hiç yavaşlatmıyor (VRAM ~5 GB → ~2,6 GB).
+- RTX 30 ve üstü NVIDIA kartlarda INT8 hızlandırması (Triton): bölge başına %25–30 daha hızlı. İlk kullanımda bir kerelik ~1–1,5 dk derleme; mevcut kurulumlara otomatik eklenir, sorun çıkarsa kendiliğinden kapanır.
+- Eski NVIDIA kartlarda (GTX 16xx, RTX 20xx) Klein doğru veri tipiyle (float16) çalışıyor.
+- Yeni model: FLUX.2 Klein 4B (NVIDIA, 8-bit), ~8,7 GB, en az 8 GB VRAM.
+- Yazının altı ara tonlu ya da çizimliyken kalan maske biçimli gri lekeler ve koyu zemindeki yazı biçimli açık delikler düzeltildi.
+
+*English:* Faster FLUX.2 Klein on NVIDIA (prompt encoded once, text encoder freed; ~15 s → ~12.5 s per region, low-VRAM mode now nearly free); INT8 acceleration via Triton on RTX 30+ (25–30% faster, one-time compile, auto-installed, falls back safely); correct fp16 path on older NVIDIA cards; new FLUX.2 Klein 4B 8-bit model; fixed mask-shaped grey patches on screentone/art and text-shaped holes on dark backgrounds.
+
 ## [0.6.1] - 2026-11-12
 
 - Qwen-Image 2.1 Turbo kaldırıldı: 0.6.0'da sonuçları kayık ve lekeliydi. İndirilmiş Qwen dosyaları diskte kalır, Modeller sekmesinde artık görünmez.

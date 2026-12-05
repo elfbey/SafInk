@@ -197,8 +197,8 @@
     "offload": true,
     "vae_tile": 512,
     "quant": "GGUF Q4_K_M",
-    "prompt": "Erase only the lettering and sound effect characters. Do not remove or alter any other lines or marks in the artwork.",
-    "multiple": 16
+    "multiple": 16,
+    "prompt": "Erase only the lettering and sound effect characters. Do not remove or alter any other lines or marks in the artwork."
    },
    "files": [
     {
@@ -245,8 +245,8 @@
     "steps": 4,
     "guidance": 1.0,
     "quant": "4-bit dinamik",
-    "prompt": "Erase only the lettering and sound effect characters. Do not remove or alter any other lines or marks in the artwork.",
-    "multiple": 16
+    "multiple": 16,
+    "prompt": "Erase only the lettering and sound effect characters. Do not remove or alter any other lines or marks in the artwork."
    },
    "files": [
     {
@@ -391,6 +391,126 @@
      "url": "https://huggingface.co/Disty0/FLUX.2-klein-4B-SDNQ-4bit-dynamic/resolve/main/model_index.json",
      "sha256": null,
      "size": 498,
+     "only": ""
+    }
+   ]
+  },
+  {
+   "id": "sdnq-flux2-klein-4b-8bit",
+   "name": "FLUX.2 Klein 4B (NVIDIA, 8-bit)",
+   "backend": "sdnq",
+   "kind": "redraw",
+   "mode": "edit",
+   "description": "Aynı model, 8-bit nicemleme: 4-bit'ten daha az bozulma, daha büyük indirme (~8,7 GB). Yalnızca NVIDIA.",
+   "description_en": "Same model with 8-bit quantization: less quantization loss than 4-bit, larger download (~8.7 GB). NVIDIA only.",
+   "license": "Apache-2.0",
+   "license_url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256",
+   "min_vram_gb": 8,
+   "min_ram_gb": 16,
+   "hf_repo": "SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256",
+   "params": {
+    "pipeline": "Flux2KleinPipeline",
+    "steps": 4,
+    "guidance": 1.0,
+    "quant": "8-bit dinamik",
+    "multiple": 16,
+    "prompt": "Erase only the lettering and sound effect characters. Do not remove or alter any other lines or marks in the artwork."
+   },
+   "files": [
+    {
+     "name": "scheduler/scheduler_config.json",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/scheduler/scheduler_config.json",
+     "sha256": null,
+     "size": 486,
+     "only": ""
+    },
+    {
+     "name": "text_encoder/config.json",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/text_encoder/config.json",
+     "sha256": null,
+     "size": 22854,
+     "only": ""
+    },
+    {
+     "name": "text_encoder/generation_config.json",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/text_encoder/generation_config.json",
+     "sha256": null,
+     "size": 214,
+     "only": ""
+    },
+    {
+     "name": "text_encoder/model.safetensors",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/text_encoder/model.safetensors",
+     "sha256": "0b3bbd3ee16069fa0f44371c3e81895c1ca53d9ee4f21410e04d927f757644d3",
+     "size": 4415748528,
+     "only": ""
+    },
+    {
+     "name": "tokenizer/chat_template.jinja",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/tokenizer/chat_template.jinja",
+     "sha256": null,
+     "size": 4168,
+     "only": ""
+    },
+    {
+     "name": "tokenizer/tokenizer.json",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/tokenizer/tokenizer.json",
+     "sha256": "be75606093db2094d7cd20f3c2f385c212750648bd6ea4fb2bf507a6a4c55506",
+     "size": 11422650,
+     "only": ""
+    },
+    {
+     "name": "tokenizer/tokenizer_config.json",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/tokenizer/tokenizer_config.json",
+     "sha256": null,
+     "size": 397,
+     "only": ""
+    },
+    {
+     "name": "transformer/config.json",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/transformer/config.json",
+     "sha256": null,
+     "size": 10792,
+     "only": ""
+    },
+    {
+     "name": "transformer/diffusion_pytorch_model.safetensors",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/transformer/diffusion_pytorch_model.safetensors",
+     "sha256": "ecb72177aa217b8cf2359790064c55e642cf37f8ca322458781cd1a19cd6f209",
+     "size": 4077808440,
+     "only": ""
+    },
+    {
+     "name": "vae/config.json",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/vae/config.json",
+     "sha256": null,
+     "size": 864,
+     "only": ""
+    },
+    {
+     "name": "vae/diffusion_pytorch_model.safetensors",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/vae/diffusion_pytorch_model.safetensors",
+     "sha256": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04",
+     "size": 168120878,
+     "only": ""
+    },
+    {
+     "name": "modular_model_index.json",
+     "role": "snapshot",
+     "url": "https://huggingface.co/SamuelTallet/FLUX.2-klein-4B-SDNQ-8bit-dynamic-hadamard256/resolve/main/modular_model_index.json",
+     "sha256": null,
+     "size": 1874,
      "only": ""
     }
    ]

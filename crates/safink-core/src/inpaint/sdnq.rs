@@ -1,7 +1,6 @@
 //! SDNQ: 4-bit diffusers modeli, yönetilen Python ortamında kalıcı worker olarak çalışır.
 //! Adım/guidance/komut modelin katalog `params` alanından gelir (kullanıcı ayarı değil).
 //! Yaklaşım MangaTranslator ile aynı: kırpıntı referans görüntü + sabit metin; maske yalnızca geri yazmada kullanılır.
-//! Gerçek model çalıştırma TEST EDİLMEDİ (multi-GB indirme yapılmadı).
 use super::pyworker::PyWorker;
 use super::{Ctx, Inpainter, TileSpec};
 use crate::catalog::ModelSpec;
@@ -24,6 +23,8 @@ pub struct SdnqInpainter {
 
 impl SdnqInpainter {
     pub fn new(paths: &AppPaths, spec: &ModelSpec, settings: &Settings) -> Result<Self> {
+        // Eski (v2) ortamlara bir kerelik triton-windows ekler; başarısız olursa sessizce atlanır.
+        crate::inpaint::pyworker::upgrade_env(paths, &|l| eprintln!("[python env] {l}"), &std::sync::atomic::AtomicBool::new(false));
         let w = PyWorker::spawn(paths, "sdnq", "sdnq_worker.py", WORKER_PY)?;
         let pu = |k: &str, d: u64| spec.params.get(k).and_then(|v| v.as_u64()).unwrap_or(d);
         let mut me = Self {
@@ -39,6 +40,7 @@ impl SdnqInpainter {
             "dir": spec.dir(paths).to_string_lossy(),
             "pipeline": spec.params.get("pipeline").and_then(|v| v.as_str()).unwrap_or("Flux2KleinPipeline"),
             "low_vram": settings.low_vram,
+            "prompt": me.prompt,
         });
         let r = me.w.call(&load)?;
         if r["ok"] != true {
