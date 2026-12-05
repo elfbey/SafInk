@@ -1,4 +1,4 @@
-import { listen, pick } from './host';
+import { listen, pick, isMobilePlatform, saveMobileArchive } from './host';
 import { api, type Settings, type JobEvt, type Model, type Hardware, type Page, type Preset } from './api';
 import { i18n, t, type Locale } from './i18n/index.svelte';
 
@@ -253,6 +253,19 @@ class AppState {
     if (!ready) { this.toast(t('export.none'), 'err'); return; }
     const skip = list.length - ready;
     if (skip && !(await this.ask(t('export.confirm', { n: ready, ready, skip }), t('export.confirm_ok'), false))) return;
+    if (isMobilePlatform) {
+      this.exporting = true;
+      try {
+        const archive = await api.mobileExportZip(list.map((p) => p.id));
+        const saved = await saveMobileArchive(archive);
+        if (saved) {
+          if (this.project?.quick && !onlySelected) this.quickExported = true;
+          this.toast(`${t('export.done', { n: ready })} · ZIP`, 'ok');
+        }
+      } catch (e) { this.toast(String(e), 'err'); }
+      finally { this.exporting = false; }
+      return;
+    }
     let dir = this.settings?.export_dir;
     if (!dir) { const d = await pick({ directory: true, title: t('export.pick_title') }); if (!d) return; dir = d as string; }
     this.exporting = true;

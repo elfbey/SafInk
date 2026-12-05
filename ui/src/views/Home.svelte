@@ -77,9 +77,9 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && close()} />
 
-<div class="fixed inset-0 z-[75] bg-paper p-[10px] grid gap-[10px] fade-in" style="grid-template-columns:250px minmax(0,1fr); grid-template-rows:minmax(0,1fr)">
+<div class="home-shell fixed inset-0 z-[75] bg-paper p-[10px] grid gap-[10px] fade-in" style="grid-template-columns:250px minmax(0,1fr); grid-template-rows:minmax(0,1fr)">
   <!-- kütüphane rafı -->
-  <aside class="koma flex flex-col overflow-hidden">
+  <aside class="home-shelf koma flex flex-col overflow-hidden">
     <div class="h-[64px] shrink-0 bg-ink text-paper flex items-center px-4" data-tauri-drag-region><Logo size={30} /></div>
     <button class="h-[44px] shrink-0 px-3.5 flex items-center gap-2 border-y-[2.5px] border-ink text-left {sel === 'recent' ? 'bg-ink text-paper' : 'hover:bg-desk'}" onclick={() => (sel = 'recent')}>
       <span class="disp text-[18px] leading-none">{t('home.desk')}</span><span class="mono text-[11px] opacity-60 ml-auto">{t('home.desk_sub')}</span>
@@ -121,11 +121,11 @@
   </aside>
 
   <!-- içerik -->
-  <main class="koma overflow-y-auto bg-desk">
+  <main class="home-main koma overflow-y-auto bg-desk">
     {#if app.project}
       <button class="btn btn-icon print absolute top-4 right-4 z-10 !h-10 !w-10" aria-label={t('common.close')} data-tip="{t('home.back_desk')}  Esc" onclick={close}><X size={18} strokeWidth={2.5} /></button>
     {/if}
-    <div class="max-w-[1120px] px-8 pt-7 pb-12">
+    <div class="home-content max-w-[1120px] px-8 pt-7 pb-12">
       {#if resume && app.last && sel === 'recent'}
         <!-- kaldığın yerden devam: tek tıkla son bölüm ve sayfa -->
         <button class="koma w-full mb-[18px] flex items-stretch text-left group hover:bg-ink hover:text-paper transition-colors" onclick={() => app.resume()}>
@@ -148,7 +148,7 @@
       {/if}
       {#if sel === 'recent'}
         <!-- iki giriş karesi: manga sayfasındaki iki koma gibi -->
-        <div class="grid grid-cols-[1.4fr_1fr] gap-[10px] mb-9">
+        <div class="home-action-grid grid grid-cols-[1.4fr_1fr] gap-[10px] mb-9">
           <div class="koma p-5 {app.dragging ? '!border-dashed' : ''}">
             <div class="absolute inset-y-0 right-0 w-[38%] tone-light border-l-[1.5px] border-ink"></div>
             <div class="relative">
@@ -190,7 +190,7 @@
           <div class="mono text-[11.5px] muted mt-1">{t('home.no_chapters_sub')}</div>
         </div>
       {/if}
-      <div class="grid gap-x-6 gap-y-7" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+      <div class="home-chapter-grid grid gap-x-6 gap-y-7" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
         {#each cards as c (c.ch.id)}
           {@const done = c.ch.pages > 0 && c.ch.cleaned === c.ch.pages}
           <div class="group relative text-left cursor-pointer" role="button" tabindex="0"

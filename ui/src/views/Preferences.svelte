@@ -1,7 +1,7 @@
 <script lang="ts">
   import { X } from 'lucide-svelte';
   import { api, type Settings } from '../lib/api';
-  import { pick } from '../lib/host';
+  import { pick, isMobilePlatform } from '../lib/host';
   import { t, LOCALES, type Locale } from '../lib/i18n/index.svelte';
   import { app, type PrefsTab } from '../lib/store.svelte';
   import Models from './Models.svelte';
@@ -51,7 +51,7 @@
 <svelte:window onkeydown={(e) => e.key === 'Escape' && close()} />
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="fixed inset-0 z-[80] bg-paper/75 grid place-items-center fade-in" onclick={close}>
-  <div class="slidein w-[940px] max-w-[94vw] h-[660px] max-h-[92vh] koma shadow-[8px_8px_0_var(--color-ink)] flex overflow-hidden" onclick={(e) => e.stopPropagation()}>
+  <div class="prefs-card slidein w-[940px] max-w-[94vw] h-[660px] max-h-[92vh] koma shadow-[8px_8px_0_var(--color-ink)] flex overflow-hidden" onclick={(e) => e.stopPropagation()}>
     <nav class="w-[210px] shrink-0 border-r-[2.5px] border-ink flex flex-col bg-paper">
       <div class="h-[56px] shrink-0 bg-ink text-paper flex items-center px-4"><span class="disp text-[22px] leading-none">{t('prefs.title')}</span></div>
       {#each tabs as t}
@@ -84,8 +84,12 @@
             <div class="prow">{@render row(t('prefs.flat_fill'))}<Switch bind:checked={s.flat_fill} /></div>
             <div class="prow">{@render row(t('prefs.low_vram'), t('prefs.low_vram_help'))}<Switch bind:checked={s.low_vram} /></div>
           {:else if app.prefsTab === 'export'}
-            <div class="prow">{@render row(t('prefs.out_dir'), t('prefs.out_dir_help'))}
-              <div class="flex gap-2"><input class="field w-[240px] mono text-[12px]" bind:value={s.export_dir} placeholder={t('prefs.out_dir_ph')} /><button class="btn" onclick={pickDir}>{t('prefs.browse')}</button></div></div>
+            {#if !isMobilePlatform}
+              <div class="prow">{@render row(t('prefs.out_dir'), t('prefs.out_dir_help'))}
+                <div class="flex gap-2"><input class="field w-[240px] mono text-[12px]" bind:value={s.export_dir} placeholder={t('prefs.out_dir_ph')} /><button class="btn" onclick={pickDir}>{t('prefs.browse')}</button></div></div>
+            {:else}
+              <div class="prow"><div class="min-w-0"><div class="font-semibold">Android dışa aktarma</div><div class="text-[12px] muted leading-4 mt-0.5">Temizlenen sayfalar ZIP olarak Kaydet ekranına gönderilir.</div></div></div>
+            {/if}
             <div class="prow">{@render row(t('prefs.format'))}
               <Segmented bind:value={s.export_format} options={[{ value: 'original', label: t('prefs.f_original') }, { value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPEG' }, { value: 'webp', label: 'WebP' }]} /></div>
             <div class="prow">{@render row(t('prefs.jpeg_quality'))}<Scrub bind:value={s.export_quality} min={50} max={100} width="220px" disabled={s.export_format !== 'jpeg' && s.export_format !== 'original'} /></div>
