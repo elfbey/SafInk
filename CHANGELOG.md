@@ -5,6 +5,8 @@ Yeni bir sürüm çıkmadan önce "Yayınlanmadı" bölümündekiler o sürümü
 
 ## [Yayınlanmadı]
 
+## [0.6.2] - 2026-12-05
+
 - FLUX.2 Klein (NVIDIA) daha hızlı: sabit istem model yüklenirken bir kez işlenip metin modeli bellekten atılıyor, model ekran kartında kalıyor. RTX 4060 Ti'de bölge başına ~15 sn → ~12,5 sn; düşük VRAM kipi artık neredeyse hiç yavaşlatmıyor (VRAM ~5 GB → ~2,6 GB).
 - RTX 30 ve üstü NVIDIA kartlarda INT8 hızlandırması (Triton): bölge başına %25–30 daha hızlı. İlk kullanımda bir kerelik ~1–1,5 dk derleme; mevcut kurulumlara otomatik eklenir, sorun çıkarsa kendiliğinden kapanır.
 - Eski NVIDIA kartlarda (GTX 16xx, RTX 20xx) Klein doğru veri tipiyle (float16) çalışıyor.
