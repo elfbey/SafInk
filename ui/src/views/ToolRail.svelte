@@ -20,7 +20,7 @@
 
 {#snippet sep()}<div class="h-[7px] tone-light border-b-[1.5px] border-ink"></div>{/snippet}
 
-<div class="absolute left-3.5 top-1/2 -translate-y-1/2 z-20 flex flex-col bg-sheet border-[2.5px] border-ink shadow-[5px_5px_0_var(--color-ink)]">
+<div class="app-tool-rail absolute left-3.5 top-1/2 -translate-y-1/2 z-20 flex flex-col bg-sheet border-[2.5px] border-ink shadow-[5px_5px_0_var(--color-ink)]">
   {#each groups as g, gi}
     {#if gi}{@render sep()}{/if}
     {#each g as tl}

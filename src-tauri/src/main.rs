@@ -120,7 +120,7 @@ async fn mobile_create_chapter(eng: Eng<'_>, manga_id: i64, name: String, files:
     tokio::task::spawn_blocking(move || {
         let paths = persist_mobile_images(&e, files)?;
         let chapter_name = if name.trim().is_empty() { "Android Import" } else { name.trim() };
-        let id = e.db.create_chapter(manga_id, chapter_name, "").map_err(e2s)?;
+        let id = e.db.create_chapter(manga_id, chapter_name, "", false).map_err(e2s)?;
         let count = e.add_files_to_chapter(id, &paths).map_err(e2s)?;
         if count == 0 { let _ = e.db.delete_chapter(id); return Err("Seçilen dosyalardan görsel okunamadı.".into()); }
         Ok(id)
