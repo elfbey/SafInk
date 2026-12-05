@@ -103,7 +103,7 @@ async fn export_pages(eng: Eng<'_>, page_ids: Vec<i64>, out_dir: Option<String>)
 fn reveal_path(path: String) {
     #[cfg(windows)]
     let _ = std::process::Command::new("explorer").arg(path).spawn();
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "android", target_os = "ios")))]
     {
         // Linux: dosya yöneticisini xdg-open ile aç (dosya verilirse klasörü)
         let p = std::path::PathBuf::from(&path);
@@ -178,10 +178,18 @@ fn handle_protocol(eng: Arc<Engine>, path: &str) -> tauri::http::Response<Vec<u8
 
 fn main() {
     tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into())).init();
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_fs::init());
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        builder = builder
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(tauri_plugin_process::init());
+    }
+
+    builder
         .register_asynchronous_uri_scheme_protocol("safink", |ctx, request, responder| {
             let eng = ctx.app_handle().state::<Arc<Engine>>().inner().clone();
             let path = request.uri().path().to_string();

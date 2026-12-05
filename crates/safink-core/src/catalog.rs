@@ -27,7 +27,12 @@ pub struct FileSpec {
 }
 
 /// Çalışılan işletim sisteminin `FileSpec::os` etiketi.
-pub const fn host_os() -> &'static str { if cfg!(windows) { "windows" } else { "linux" } }
+pub const fn host_os() -> &'static str {
+    if cfg!(windows) { "windows" }
+    else if cfg!(target_os = "android") { "android" }
+    else if cfg!(target_os = "ios") { "ios" }
+    else { "linux" }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModelSpec {
@@ -143,6 +148,9 @@ impl ModelSpec {
     pub fn total_size(&self) -> u64 { self.active_files().iter().map(|f| f.size).sum() }
     /// Bu modelin çalışması için otomatik kurulacak çalışma ortamları (kullanıcıdan gizli).
     pub fn runtime_ids(&self) -> Vec<&'static str> {
+        if cfg!(any(target_os = "android", target_os = "ios")) {
+            return vec![];
+        }
         let hw = hardware();
         match self.backend.as_str() {
             // Linux'ta sd.cpp CUDA derlemesi yayımlanmıyor: NVIDIA da Vulkan kullanır
@@ -154,6 +162,9 @@ impl ModelSpec {
     }
     /// Kullanıcıya gösterilsin mi? (Çalışma ortamları hiç; SDNQ yalnızca NVIDIA'da.)
     pub fn visible(&self) -> bool {
+        if cfg!(any(target_os = "android", target_os = "ios")) {
+            return self.backend == "lama" && self.kind == "inpaint";
+        }
         match self.backend.as_str() {
             "tool" => false,
             "sdnq" => hardware().nvidia(),

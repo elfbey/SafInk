@@ -5,6 +5,7 @@ import { t } from './i18n/index.svelte';
 
 // Açılışta her zaman, açık kaldıkça 6 saatte bir bakılır (eskiden günde bir kezdi; aynı gün çıkan sürüm görünmüyordu).
 const EVERY = 6 * 3600 * 1000;
+const mobilePlatform = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 class Updater {
   version = $state<string | null>(null); // bulunan yeni sürüm
@@ -17,14 +18,14 @@ class Updater {
 
   /** Açılışta bir kez çağrılır; sonra 6 saatte bir sessizce yeniden bakar. */
   start() {
-    if (!inTauri) return;
+    if (!inTauri || mobilePlatform) return;
     this.check(true);
     setInterval(() => { if (!this.open) this.check(true); }, EVERY);
   }
 
   /** auto: sessiz denetim (hata ve "güncelsiniz" bildirimi gösterilmez). */
   async check(auto: boolean) {
-    if (!inTauri || this.busy) return;
+    if (!inTauri || mobilePlatform || this.busy) return;
     try {
       const { check } = await import('@tauri-apps/plugin-updater');
       const u = await check();
@@ -38,7 +39,7 @@ class Updater {
   later() { this.open = false; }
 
   async install() {
-    if (!this.upd || this.busy) return;
+    if (!this.upd || mobilePlatform || this.busy) return;
     this.busy = true; this.done = 0; this.total = 0;
     try {
       await this.upd.downloadAndInstall((ev: any) => {

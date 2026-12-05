@@ -1,9 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "SafInk ana pencere izinleri",
+  "description": "SafInk ana pencere izinleri (masaüstü)",
   "windows": [
     "main"
+  ],
+  "platforms": [
+    "linux",
+    "macOS",
+    "windows"
   ],
   "permissions": [
     "core:default",

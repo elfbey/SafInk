@@ -11,8 +11,7 @@ tauri-build = { version = "2", features = [] }
 safink-core = { path = "../crates/safink-core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
-tauri-plugin-updater = "2"
-tauri-plugin-process = "2"
+tauri-plugin-fs = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
@@ -25,3 +24,7 @@ percent-encoding = "2"
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 cuda = ["safink-core/cuda"]
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"

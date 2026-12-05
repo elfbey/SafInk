@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "SafInk Android/iOS dosya seçimi ve uygulama içi dosya erişimi",
+  "windows": [
+    "main"
+  ],
+  "platforms": [
+    "android",
+    "iOS"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "fs:allow-read-file"
+  ]
+}

@@ -24,7 +24,7 @@ pub fn set_secret_dir(p: std::path::PathBuf) {
     let _ = SECRET_DIR.set(p);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 mod secret_file {
     use std::collections::BTreeMap;
     use std::io::Write;
@@ -52,20 +52,32 @@ mod secret_file {
     }
 }
 
-fn keyring_get(name: &str) -> Option<String> {
-    let v = keyring::Entry::new(KEYRING_SERVICE, name).ok().and_then(|e| e.get_password().ok()).filter(|s| !s.is_empty());
-    #[cfg(target_os = "linux")]
-    let v = v.or_else(|| secret_file::get(name));
-    v
+#[cfg(any(windows, target_os = "linux"))]
+fn native_keyring_get(name: &str) -> Option<String> {
+    keyring::Entry::new(KEYRING_SERVICE, name).ok().and_then(|e| e.get_password().ok()).filter(|s| !s.is_empty())
 }
-fn keyring_set(name: &str, v: &str) {
-    let ok = keyring::Entry::new(KEYRING_SERVICE, name).and_then(|e| e.set_password(v)).is_ok();
-    #[cfg(target_os = "linux")]
+#[cfg(not(any(windows, target_os = "linux")))]
+fn native_keyring_get(_name: &str) -> Option<String> { None }
+
+#[cfg(any(windows, target_os = "linux"))]
+fn native_keyring_set(name: &str, value: &str) -> bool {
+    keyring::Entry::new(KEYRING_SERVICE, name).and_then(|e| e.set_password(value)).is_ok()
+}
+#[cfg(not(any(windows, target_os = "linux")))]
+fn native_keyring_set(_name: &str, _value: &str) -> bool { false }
+
+fn keyring_get(name: &str) -> Option<String> {
+    let value = native_keyring_get(name);
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    let value = value.or_else(|| secret_file::get(name));
+    value
+}
+fn keyring_set(name: &str, value: &str) {
+    let ok = native_keyring_set(name, value);
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     if !ok {
-        secret_file::set(name, v);
+        secret_file::set(name, value);
     }
-    #[cfg(not(target_os = "linux"))]
-    let _ = ok;
 }
 
 /// İşi baştan sona durduran (sayfa sayfa denemenin anlamsız olduğu) API hatası. Metne bağlı değil: `is_fatal` ile tür üzerinden ayrılır.
