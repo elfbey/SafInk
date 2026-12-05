@@ -213,10 +213,16 @@ fn reveal_path(path: String) {
 /// Ham gÃ¶vde: [u32 tx][u32 ty][1024*1024 bayt] kayÄ±tlarÄ±. Sayfa id'si `x-page-id` baÅŸlÄ±ÄŸÄ±nda.
 #[tauri::command]
 fn save_edit(eng: Eng, req: Request) -> R<()> {
-    let InvokeBody::Raw(bytes) = req.body() else { return Err(safink_core::loc::pick("ham gövde bekleniyordu", "raw body expected")) };
+    // Desktop platforms deliver binary IPC as Raw. Android converts the same
+    // Uint8Array payload into a JSON array because Raw IPC bodies are unsupported there.
+    let bytes: Vec<u8> = match req.body() {
+        InvokeBody::Raw(bytes) => bytes.clone(),
+        InvokeBody::Json(value) => serde_json::from_value(value.clone())
+            .map_err(|_| safink_core::loc::pick("düzenleme verisi geçersiz", "invalid edit payload"))?,
+    };
     let pid: i64 = req.headers().get("x-page-id").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()).ok_or_else(|| safink_core::loc::pick("x-page-id eksik", "x-page-id missing"))?;
     let page = eng.db.page(pid).map_err(e2s)?.ok_or_else(|| safink_core::loc::pick("sayfa yok", "page not found"))?;
-    safink_core::tiles::save_edit_tiles(&eng.paths, &page, bytes).map_err(e2s)?;
+    safink_core::tiles::save_edit_tiles(&eng.paths, &page, &bytes).map_err(e2s)?;
     if page.status != "new" || eng.paths.mask_file(&page.sha256, page.mask_conf as f32).exists() {
         // temiz sonucu olan sayfa dışa aktarımdan düşmesin: "cleaned_stale" (temizlendi, sonra maske değişti)
         let st = if matches!(page.status.as_str(), "cleaned" | "cleaned_stale") { "cleaned_stale" } else { "mask_edited" };
