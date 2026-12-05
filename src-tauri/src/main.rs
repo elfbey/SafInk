@@ -5,7 +5,7 @@ use safink_core::db::{Chapter, Manga, Page};
 use safink_core::engine::{Engine, Event, JobSpec, ModelView};
 use safink_core::paths::AppPaths;
 use safink_core::settings::Settings;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::ipc::{InvokeBody, Request};
@@ -140,7 +140,7 @@ async fn mobile_add_images(eng: Eng<'_>, chapter_id: i64, files: Vec<Vec<u8>>) -
 async fn mobile_export_zip(eng: Eng<'_>, page_ids: Vec<i64>) -> R<String> {
     let e = eng.inner().clone();
     tokio::task::spawn_blocking(move || {
-        use std::io::{Read, Write};
+        use std::io::Write;
         let settings = e.settings.read().clone();
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
         let folder = e.paths.work().join(format!("mobile-export-{stamp}"));

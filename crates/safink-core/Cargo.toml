@@ -32,7 +32,7 @@ anyhow = "1"
 
 [target.'cfg(windows)'.dependencies]
 # DirectML'li ONNX Runtime derlemesi yalnızca Windows'ta vardır; Linux'ta varsayılan CPU derlemesi indirilir.
-ort = { version = "2.0.0-rc.10", features = ["ndarray", "directml"] }
+ort = { version = "2.0.0-rc.12", features = ["ndarray", "directml"] }
 keyring = { version = "3", features = ["windows-native"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
