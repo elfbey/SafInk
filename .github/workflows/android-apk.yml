@@ -75,10 +75,34 @@ jobs:
       - name: Build Android APK
         run: npm run tauri android build -- --apk --target aarch64
 
+      - name: Sign APK for direct installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          SIGNING_DIR="$RUNNER_TEMP/safink-signing"
+          mkdir -p "$SIGNING_DIR" dist
+          KEYSTORE="$SIGNING_DIR/safink-ci.jks"
+          PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -noprompt -storetype JKS \
+            -keystore "$KEYSTORE" -storepass "$PASSWORD" -keypass "$PASSWORD" \
+            -alias safink-ci -keyalg RSA -keysize 2048 -validity 3650 \
+            -dname "CN=SafInk Temporary CI Build"
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" "$SIGNING_DIR/aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" --ks-key-alias safink-ci \
+            --ks-pass "pass:$PASSWORD" --key-pass "pass:$PASSWORD" \
+            --out dist/SafInk-Android-ARM64.apk "$SIGNING_DIR/aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify --verbose dist/SafInk-Android-ARM64.apk
+          unzip -t dist/SafInk-Android-ARM64.apk >/dev/null
+          echo "Created an installable, CI-signed ARM64 APK."
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SafInk-Android-ARM64-APK
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          name: SafInk-Android-ARM64-Installable
+          path: dist/SafInk-Android-ARM64.apk
           if-no-files-found: error
           retention-days: 14
