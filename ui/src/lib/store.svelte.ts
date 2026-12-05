@@ -218,6 +218,18 @@ class AppState {
     } catch (e) { this.toast(String(e), 'err'); }
   }
 
+  async quickMobile(batches: number[][][]) {
+    if (!batches.length) { this.toast(t('quick.no_images'), 'err'); return; }
+    const hasResults = this.pages.some((p) => ['cleaned', 'cleaned_stale'].includes(this.statusOf(p)));
+    if (this.project?.quick && hasResults && !this.quickExported && !(await this.ask(t('quick.ask_replace'), t('quick.replace_ok')))) return;
+    try {
+      const cid = await api.mobileQuickNew(batches[0]);
+      for (const batch of batches.slice(1)) await api.mobileAddImages(cid, batch);
+      this.quickExported = false;
+      await this.openChapter(cid, 'Quick Clean', 'Quick Clean', true);
+    } catch (e) { this.toast(String(e), 'err'); }
+  }
+
   async run(mode: 'fetch' | 'clean', scope: 'page' | 'selection' | 'chapter' | 'errors') {
     if (!this.project) return;
     await this.cv?.flush();

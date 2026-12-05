@@ -45,3 +45,35 @@ let mockThumbs: ((p: number) => string) | null = null;
 /** mock yüklenene kadar bekle (main.ts). */
 export const ready: Promise<void> = mock ? mock.then((m) => { mockThumbs = m.thumb; }) : Promise.resolve();
 export const thumbUrl = (page: number, v: number | string) => (mockThumbs ? mockThumbs(page) : `${base}/thumb/${page}?v=${v}`);
+
+
+/** Android SAF dosya seçimlerini küçük gruplar hâlinde uygulama içi byte dizilerine dönüştürür. */
+export const isMobilePlatform = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+export async function readMobileImageBatches(paths: string[], batchSize = 4): Promise<number[][][]> {
+  const { readFile } = await import('@tauri-apps/plugin-fs');
+  const batches: number[][][] = [];
+  for (let start = 0; start < paths.length; start += batchSize) {
+    const batch: number[][] = [];
+    for (const path of paths.slice(start, start + batchSize)) {
+      const bytes = await readFile(path);
+      if (bytes.byteLength) batch.push(Array.from(bytes));
+    }
+    if (batch.length) batches.push(batch);
+  }
+  return batches;
+}
+
+/** Zip arşivini Android'in yerel Kaydet iletişim kutusuna aktarır. */
+export async function saveMobileArchive(sourcePath: string, defaultName = 'SafInk-temizlenenler.zip'): Promise<boolean> {
+  const [{ save }, { readFile, writeFile, remove }] = await Promise.all([
+    import('@tauri-apps/plugin-dialog'),
+    import('@tauri-apps/plugin-fs')
+  ]);
+  const target = await save({ defaultPath: defaultName, filters: [{ name: 'ZIP arşivi', extensions: ['zip'] }] });
+  if (!target) return false;
+  const bytes = await readFile(sourcePath);
+  await writeFile(target, bytes);
+  await remove(sourcePath);
+  return true;
+}

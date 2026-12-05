@@ -5,7 +5,7 @@ use safink_core::db::{Chapter, Manga, Page};
 use safink_core::engine::{Engine, Event, JobSpec, ModelView};
 use safink_core::paths::AppPaths;
 use safink_core::settings::Settings;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::ipc::{InvokeBody, Request};
@@ -71,6 +71,103 @@ async fn add_to_chapter(eng: Eng<'_>, chapter_id: i64, paths: Vec<String>) -> R<
 async fn quick_new(eng: Eng<'_>, paths: Vec<String>) -> R<i64> {
     let e = eng.inner().clone();
     tokio::task::spawn_blocking(move || e.quick_new(&paths.into_iter().map(PathBuf::from).collect::<Vec<_>>())).await.map_err(e2s)?.map_err(e2s)
+}
+
+/// Android SAF seçimleri content:// URI döndürdüğü için frontend dosya baytlarını fs eklentisiyle okur.
+/// Baytları uygulamanın özel alanına kopyalıyoruz; Engine veritabanı bu kalıcı dosya yollarını kullanır.
+fn mobile_image_extension(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") { Some("png") }
+    else if bytes.starts_with(&[0xff, 0xd8, 0xff]) { Some("jpg") }
+    else if bytes.starts_with(b"GIF8") { Some("gif") }
+    else if bytes.starts_with(b"BM") { Some("bmp") }
+    else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" { Some("webp") }
+    else { None }
+}
+
+fn persist_mobile_images(engine: &Engine, files: Vec<Vec<u8>>) -> R<Vec<PathBuf>> {
+    if files.is_empty() { return Err("Hiç görsel seçilmedi.".into()); }
+    if files.len() > 200 { return Err("Bir seferde en fazla 200 görsel ekleyebilirsin.".into()); }
+    let total: usize = files.iter().map(Vec::len).sum();
+    if total > 160 * 1024 * 1024 { return Err("Seçilen görseller çok büyük. Daha küçük gruplar hâlinde ekle.".into()); }
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let batch = engine.paths.root.join("imports").join(format!("android-{stamp}"));
+    std::fs::create_dir_all(&batch).map_err(e2s)?;
+    let mut out = Vec::with_capacity(files.len());
+    for (index, bytes) in files.into_iter().enumerate() {
+        if bytes.is_empty() || bytes.len() > 40 * 1024 * 1024 {
+            return Err(format!("{} numaralı görsel boş veya 40 MB sınırını aşıyor.", index + 1));
+        }
+        let ext = mobile_image_extension(&bytes).ok_or_else(|| format!("{} numaralı dosya desteklenen bir görsel değil.", index + 1))?;
+        let path = batch.join(format!("{:04}.{ext}", index + 1));
+        std::fs::write(&path, &bytes).map_err(e2s)?;
+        out.push(path);
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+async fn mobile_quick_new(eng: Eng<'_>, files: Vec<Vec<u8>>) -> R<i64> {
+    let e = eng.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        let paths = persist_mobile_images(&e, files)?;
+        e.quick_new(&paths).map_err(e2s)
+    }).await.map_err(e2s)?
+}
+
+#[tauri::command]
+async fn mobile_create_chapter(eng: Eng<'_>, manga_id: i64, name: String, files: Vec<Vec<u8>>) -> R<i64> {
+    let e = eng.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        let paths = persist_mobile_images(&e, files)?;
+        let chapter_name = if name.trim().is_empty() { "Android Import" } else { name.trim() };
+        let id = e.db.create_chapter(manga_id, chapter_name, "").map_err(e2s)?;
+        let count = e.add_files_to_chapter(id, &paths).map_err(e2s)?;
+        if count == 0 { let _ = e.db.delete_chapter(id); return Err("Seçilen dosyalardan görsel okunamadı.".into()); }
+        Ok(id)
+    }).await.map_err(e2s)?
+}
+
+#[tauri::command]
+async fn mobile_add_images(eng: Eng<'_>, chapter_id: i64, files: Vec<Vec<u8>>) -> R<usize> {
+    let e = eng.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        let paths = persist_mobile_images(&e, files)?;
+        e.add_files_to_chapter(chapter_id, &paths).map_err(e2s)
+    }).await.map_err(e2s)?
+}
+
+#[tauri::command]
+async fn mobile_export_zip(eng: Eng<'_>, page_ids: Vec<i64>) -> R<String> {
+    let e = eng.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        use std::io::{Read, Write};
+        let settings = e.settings.read().clone();
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+        let folder = e.paths.work().join(format!("mobile-export-{stamp}"));
+        std::fs::create_dir_all(&folder).map_err(e2s)?;
+        let (ok, _, _) = e.export(&page_ids, &folder, &settings.export_format, settings.export_quality).map_err(e2s)?;
+        if ok == 0 { let _ = std::fs::remove_dir_all(&folder); return Err("Dışa aktarılacak temizlenmiş sayfa bulunamadı.".into()); }
+        let archive = e.paths.work().join(format!("SafInk-{stamp}.zip"));
+        let file = std::fs::File::create(&archive).map_err(e2s)?;
+        let mut zip = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        for chapter in std::fs::read_dir(&folder).map_err(e2s)? {
+            let chapter = chapter.map_err(e2s)?;
+            if !chapter.file_type().map_err(e2s)?.is_dir() { continue; }
+            let chapter_name = chapter.file_name().to_string_lossy().to_string();
+            for item in std::fs::read_dir(chapter.path()).map_err(e2s)? {
+                let item = item.map_err(e2s)?;
+                if !item.file_type().map_err(e2s)?.is_file() { continue; }
+                let entry = format!("{}/{}", chapter_name, item.file_name().to_string_lossy());
+                zip.start_file(entry, options).map_err(e2s)?;
+                let mut input = std::fs::File::open(item.path()).map_err(e2s)?;
+                std::io::copy(&mut input, &mut zip).map_err(e2s)?;
+            }
+        }
+        zip.finish().map_err(e2s)?;
+        let _ = std::fs::remove_dir_all(&folder);
+        Ok(archive.to_string_lossy().to_string())
+    }).await.map_err(e2s)?
 }
 
 // ---------- iÅŸ kuyruÄŸu ----------
@@ -207,6 +304,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_settings, save_settings, list_manga, create_manga, delete_manga, list_chapters, delete_chapter,
+            mobile_quick_new, mobile_create_chapter, mobile_add_images, mobile_export_zip,
             rename_chapter, list_pages, get_page, reorder_pages, set_locale, delete_page, import_folder, add_to_chapter, quick_new, start_job, cancel_job, pause_job,
             job_running, export_pages, reveal_path, save_edit, reset_edits, list_models, hardware, install_model, cancel_install, remove_model
         ])
