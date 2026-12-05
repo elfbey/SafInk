@@ -29,7 +29,10 @@ export async function pick(o: { directory?: boolean; multiple?: boolean; title?:
 }
 
 const isWin = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
-const base = isWin ? 'http://safink.localhost' : 'safink://localhost';
+const isAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+// Tauri maps custom URI schemes to http://<scheme>.localhost on Windows and Android.
+// macOS, iOS and Linux use <scheme>://localhost instead.
+const base = (isWin || isAndroid) ? 'http://safink.localhost' : 'safink://localhost';
 
 /** Bir sayfa katmanının 1024 karosunu getirir; yoksa null. */
 export async function tile(page: number, layer: string, tx: number, ty: number, v: number | string): Promise<ImageBitmap | null> {
