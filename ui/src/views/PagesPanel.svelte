@@ -111,7 +111,7 @@
   });
 </script>
 
-<aside class="koma flex flex-col overflow-hidden">
+<aside class="pages-panel koma flex flex-col overflow-hidden">
   <div class="h-[44px] shrink-0 px-3 flex items-center gap-2 border-b-[2.5px] border-ink">
     <span class="disp text-[19px] leading-none">{t('pages.title')}</span>
     <span class="mono text-[11px] muted">{pad(app.pages.length)}</span>

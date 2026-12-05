@@ -81,12 +81,12 @@
 
 <svelte:window onpointerdown={(e) => { if (!(e.target as HTMLElement).closest('[data-keep]')) { app.menu = null; jobsOpen = false; } }} />
 
-<header class="koma col-span-full flex items-stretch z-[70] !overflow-visible">
+<header class="app-titlebar koma col-span-full flex items-stretch z-[70] !overflow-visible">
   <button class="flex items-center px-4 bg-ink text-paper border-r-[2.5px] border-ink" onclick={() => (app.dialog = 'start')} data-tip="{t('bar.library')}  Ctrl O">
     <Logo size={26} />
   </button>
 
-  <nav class="flex items-center px-2 gap-0.5 border-r-[2.5px] border-ink" data-keep>
+  <nav class="app-menu-nav flex items-center px-2 gap-0.5 border-r-[2.5px] border-ink" data-keep>
     {#each menus as menu (menu.id)}
       <div class="relative">
         <button class="h-8 px-2.5 font-medium {app.menu === menu.id ? 'bg-ink text-paper' : 'hover:bg-ink hover:text-paper'}"
@@ -108,7 +108,7 @@
     {/each}
   </nav>
 
-  <div class="tone-light flex-1 min-w-0 flex items-center gap-3 px-4" data-tauri-drag-region>
+  <div class="app-current-project tone-light flex-1 min-w-0 flex items-center gap-3 px-4" data-tauri-drag-region>
     {#if app.project}
       <button class="disp text-[22px] leading-none bg-sheet px-1.5 py-1 truncate min-w-0 hover:bg-ink hover:text-paper" onclick={() => (app.dialog = 'start')}>
         {app.project.quick ? t('bar.quick') : app.project.manga}
@@ -126,7 +126,7 @@
     {/if}
   </div>
 
-  <div class="relative flex border-l-[2.5px] border-ink" data-keep>
+  <div class="app-job-status relative flex border-l-[2.5px] border-ink" data-keep>
     <button class="w-[300px] flex items-center gap-2.5 px-4 hover:bg-desk" onclick={() => (jobsOpen = !jobsOpen)}>
       {#if app.jobActive && j}
         <span class="mono font-semibold text-[15px] shrink-0">{doneN}/{j.total}</span>
@@ -165,11 +165,11 @@
     {/if}
   </div>
 
-  <div class="flex items-center gap-1 px-2 border-l-[2.5px] border-ink">
+  <div class="app-panel-actions flex items-center gap-1 px-2 border-l-[2.5px] border-ink">
     <button class="btn btn-sm btn-icon btn-bare {app.pagesOpen ? '' : 'opacity-40'}" onclick={() => (app.pagesOpen = !app.pagesOpen)} data-tip="{t('view.pages_panel')}  Ctrl [" aria-label={t('view.pages_panel')}><PanelLeft size={16} /></button>
     <button class="btn btn-sm btn-icon btn-bare {app.inspectorOpen ? '' : 'opacity-40'}" onclick={() => (app.inspectorOpen = !app.inspectorOpen)} data-tip="{t('view.inspector')}  Tab" aria-label={t('view.inspector')}><PanelRight size={16} /></button>
   </div>
-  <button class="flex items-center gap-2 px-5 bg-ink text-paper font-bold border-l-[2.5px] border-ink hover:bg-[#2b2b2b] disabled:opacity-60" disabled={!has || app.exporting} onclick={() => app.exportChapter(false)} data-tip="{t('bar.export_tip')}  Ctrl E">
+  <button class="app-export-button flex items-center gap-2 px-5 bg-ink text-paper font-bold border-l-[2.5px] border-ink hover:bg-[#2b2b2b] disabled:opacity-60" disabled={!has || app.exporting} onclick={() => app.exportChapter(false)} data-tip="{t('bar.export_tip')}  Ctrl E">
     <Upload size={16} strokeWidth={2.25} class={app.exporting ? 'animate-pulse' : ''} /> {app.exporting ? t('bar.exporting') : t('bar.export')}
   </button>
 </header>

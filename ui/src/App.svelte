@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { app } from './lib/store.svelte';
   import { t } from './lib/i18n/index.svelte';
-  import { onDragDrop } from './lib/host';
+  import { onDragDrop, isMobilePlatform } from './lib/host';
   import TitleBar from './views/TitleBar.svelte';
   import PagesPanel from './views/PagesPanel.svelte';
   import Desk from './views/Desk.svelte';
@@ -16,13 +16,16 @@
 
   onMount(() => {
     app.init();
+    if (isMobilePlatform) { app.pagesOpen = false; app.inspectorOpen = false; }
     const ut = setTimeout(() => updater.start(), 6000);
     let un: (() => void) | undefined;
-    onDragDrop((p) => {
-      if (p.type === 'enter' || p.type === 'over') app.dragging = true;
-      else if (p.type === 'leave') app.dragging = false;
-      else if (p.type === 'drop') { app.dragging = false; app.quick(p.paths); }
-    }).then((f) => (un = f));
+    if (!isMobilePlatform) {
+      onDragDrop((p) => {
+        if (p.type === 'enter' || p.type === 'over') app.dragging = true;
+        else if (p.type === 'leave') app.dragging = false;
+        else if (p.type === 'drop') { app.dragging = false; app.quick(p.paths); }
+      }).then((f) => (un = f));
+    }
     return () => { un?.(); clearTimeout(ut); };
   });
   $effect(() => { app.pagesOpen; app.inspectorOpen; app.savePanels(); });
@@ -67,13 +70,14 @@
     else if (k === 'escape') app.selected = [];
   }
   const showHome = $derived(app.dialog === 'start' || !app.project);
-  const cols = $derived(`${app.pagesOpen ? '196px ' : ''}minmax(0,1fr)${app.inspectorOpen ? ' 312px' : ''}`);
+  const cols = $derived(isMobilePlatform ? 'minmax(0,1fr)' : `${app.pagesOpen ? '196px ' : ''}minmax(0,1fr)${app.inspectorOpen ? ' 312px' : ''}`);
+  const rows = $derived(isMobilePlatform ? '44px minmax(0,1fr)' : '52px minmax(0,1fr)');
 </script>
 
 <svelte:window onkeydown={onKey} />
 
 <!-- pencere = manga sayfası: kareler + oluk -->
-<div class="h-full p-[10px] grid gap-[10px]" style="grid-template-rows:52px minmax(0,1fr); grid-template-columns:{cols}">
+<div class="app-shell h-full p-[10px] grid gap-[10px]" style="grid-template-rows:{rows}; grid-template-columns:{cols}">
   <TitleBar />
   {#if app.pagesOpen}<PagesPanel />{/if}
   <Desk />

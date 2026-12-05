@@ -8,14 +8,14 @@
   import Ruler from '../ui/Ruler.svelte';
 </script>
 
-<main class="koma overflow-hidden bg-desk">
+<main class="desk-workspace koma overflow-hidden bg-desk">
   {#if app.page}
     <ContextBar />
-    <div class="absolute left-0 top-[40px] w-[22px] h-[22px] bg-ink z-10"></div>
-    <div class="absolute left-[22px] right-0 top-[40px] h-[22px] bg-sheet border-b-[1.5px] border-ink z-10 overflow-hidden"><Ruler dir="h" /></div>
-    <div class="absolute left-0 top-[62px] bottom-0 w-[22px] bg-sheet border-r-[1.5px] border-ink z-10 overflow-hidden"><Ruler dir="v" /></div>
+    <div class="desk-ruler-corner absolute left-0 top-[40px] w-[22px] h-[22px] bg-ink z-10"></div>
+    <div class="desk-ruler-h absolute left-[22px] right-0 top-[40px] h-[22px] bg-sheet border-b-[1.5px] border-ink z-10 overflow-hidden"><Ruler dir="h" /></div>
+    <div class="desk-ruler-v absolute left-0 top-[62px] bottom-0 w-[22px] bg-sheet border-r-[1.5px] border-ink z-10 overflow-hidden"><Ruler dir="v" /></div>
   {/if}
-  <div class="mat absolute {app.page ? 'left-[22px] top-[62px]' : 'left-0 top-0'} right-0 bottom-0">
+  <div class="desk-mat mat absolute {app.page ? 'left-[22px] top-[62px]' : 'left-0 top-0'} right-0 bottom-0">
     <Canvas />
     {#if app.page}
       <ToolRail />

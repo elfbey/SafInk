@@ -34,7 +34,7 @@
   const blocked = $derived(!app.page || app.jobActive || !!(model && !model.installed));
 </script>
 
-<aside class="koma flex flex-col overflow-hidden">
+<aside class="inspector-panel koma flex flex-col overflow-hidden">
   <div class="flex-1 min-h-0 overflow-y-auto">
     {#if app.page}
       <div class="px-3 py-2.5 border-b-[2.5px] border-ink">
